@@ -19,22 +19,22 @@ canvas{display:block;width:100vw;height:100vh;}
 
 /* Lap */
 #lap-box{position:absolute;top:12px;left:50%;transform:translateX(-50%);text-align:center;min-width:160px;}
-#lapnum{font-family:'Share Tech Mono',monospace;font-size:clamp(18px,4.5vw,36px);font-weight:900;color:#ff00ff;text-shadow:0 0 20px #ff00ff,0 0 40px #ff00ff66;letter-spacing:2px;}
+#lapnum{font-family:'Share Tech Mono',monospace;font-size:clamp(18px,4.5vw,36px);font-weight:900;color:#ff00ff;text-shadow:0 0 10px #ff00ff88;letter-spacing:2px;}
 .sub-label{font-family:'Outfit',sans-serif;font-size:9px;letter-spacing:5px;color:#ffffff55;margin-top:2px;}
 
 /* Timer */
 #timer-box{position:absolute;top:12px;right:12px;text-align:right;}
-#laptime{font-family:'Share Tech Mono',monospace;font-size:clamp(14px,2.8vw,22px);color:#00ffff;text-shadow:0 0 12px #00ffff;letter-spacing:1px;}
+#laptime{font-family:'Share Tech Mono',monospace;font-size:clamp(14px,2.8vw,22px);color:#00ffff;text-shadow:0 0 8px #00ffff66;letter-spacing:1px;}
 #besttime{font-family:'Share Tech Mono',monospace;font-size:clamp(10px,1.8vw,14px);color:#00ff8888;margin-top:3px;letter-spacing:1px;}
 
 /* Gear */
 #gear-box{position:absolute;top:12px;left:12px;text-align:center;min-width:60px;}
-#gear-num{font-family:'Share Tech Mono',monospace;font-size:clamp(28px,6vw,50px);font-weight:900;color:#ffaa00;text-shadow:0 0 18px #ffaa00;}
+#gear-num{font-family:'Share Tech Mono',monospace;font-size:clamp(28px,6vw,50px);font-weight:900;color:#ffaa00;text-shadow:0 0 10px #ffaa0088;}
 #gear-label{font-family:'Outfit',sans-serif;font-size:9px;letter-spacing:3px;color:#ffaa0088;}
 
 /* Speed */
 #speed-box{position:absolute;bottom:24%;right:3%;text-align:center;}
-#speednum{font-family:'Share Tech Mono',monospace;font-size:clamp(44px,10vw,82px);font-weight:900;color:#00ffff;text-shadow:0 0 25px #00ffff,0 0 50px #00ffff44;line-height:1;}
+#speednum{font-family:'Share Tech Mono',monospace;font-size:clamp(44px,10vw,82px);font-weight:900;color:#00ffff;text-shadow:0 0 12px #00ffff66;line-height:1;}
 #speed-unit{font-family:'Outfit',sans-serif;font-size:10px;letter-spacing:5px;color:#00ffff88;margin-top:3px;}
 
 /* Boost lightning */
@@ -220,12 +220,12 @@ function nearestOnTrack(p) {
 const canvas = document.getElementById('c');
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: (window.devicePixelRatio || 1) <= 1.5, powerPreference: 'high-performance' });
 } catch(e) {
   document.getElementById('msg').innerHTML = '<h1 style="color:#ff4444">WebGL 오류</h1><div class="sub">WebGL을 지원하는 브라우저에서 열어주세요<br>Chrome / Safari / Firefox</div>';
   throw e;
 }
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 
 const scene  = new THREE.Scene();
@@ -383,7 +383,7 @@ mtAngles.forEach((angle, i) => {
 //  GROUND  (grassy terrain)
 // ════════════════════════════════════════════════
 {
-  const groundGeo = new THREE.PlaneGeometry(900, 900, 50, 50);
+  const groundGeo = new THREE.PlaneGeometry(900, 900, 20, 20);
   // Vary vertex colors for grass feel
   const pos = groundGeo.attributes.position;
   const colors = [];
@@ -494,33 +494,36 @@ function buildBarrier(side, h, col) {
 scene.add(buildBarrier( 1, 1.4, 0x00aaff));
 scene.add(buildBarrier(-1, 1.4, 0xff4400));
 
-// Track lights
+// Track lights (InstancedMesh for minimal draw calls, no per-pole PointLights)
 {
   const PILLARS = 36;
   const pmAt = new THREE.MeshLambertMaterial({ color: 0x202030 });
-  const hMat = new THREE.MeshBasicMaterial({ color: 0xfff8e0, transparent: true, opacity: .95 });
+  const hMat = new THREE.MeshBasicMaterial({ color: 0xfff8e0 });
+  const poleInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(.1, .13, 6, 6), pmAt, PILLARS);
+  const headInst = new THREE.InstancedMesh(new THREE.BoxGeometry(.8, .22, .5), hMat, PILLARS);
+  const dummy = new THREE.Object3D();
+  const upVec = new THREE.Vector3(0, 1, 0);
+  const rightVec = new THREE.Vector3();
+
   for (let i = 0; i < PILLARS; i++) {
     const t   = i / PILLARS;
     const pt  = trackCurve.getPoint(t);
     const tan = trackCurve.getTangent(t).normalize();
-    const r   = new THREE.Vector3().crossVectors(tan, new THREE.Vector3(0,1,0)).normalize();
+    rightVec.crossVectors(tan, upVec).normalize();
     const side= i % 2 === 0 ? 1 : -1;
-    const base= pt.clone().addScaledVector(r, (TRACK_W/2 + 4) * side);
+    const bx = pt.x + rightVec.x * (TRACK_W/2 + 4) * side;
+    const bz = pt.z + rightVec.z * (TRACK_W/2 + 4) * side;
 
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(.1, .13, 6, 6), pmAt);
-    pole.position.set(base.x, 3, base.z);
-    scene.add(pole);
+    dummy.position.set(bx, 3, bz);
+    dummy.updateMatrix();
+    poleInst.setMatrixAt(i, dummy.matrix);
 
-    const head = new THREE.Mesh(new THREE.BoxGeometry(.8, .22, .5), hMat);
-    head.position.set(base.x, 6.2, base.z);
-    scene.add(head);
-
-    if (i % 3 === 0) {
-      const pl = new THREE.PointLight(0xfff2cc, .7, 22);
-      pl.position.set(base.x, 6, base.z);
-      scene.add(pl);
-    }
+    dummy.position.set(bx, 6.2, bz);
+    dummy.updateMatrix();
+    headInst.setMatrixAt(i, dummy.matrix);
   }
+  scene.add(poleInst);
+  scene.add(headInst);
 }
 
 // ════════════════════════════════════════════════
@@ -579,12 +582,7 @@ function createBoostPads() {
       mesh.add(sym);
     }
 
-    const pl = new THREE.PointLight(0xffee00, 1.5, 14);
-    pl.position.copy(pt);
-    pl.position.y = 2;
-    scene.add(pl);
-
-    boostPads.push({ pos: pt.clone(), mesh, mat, pl });
+    boostPads.push({ pos: pt.clone(), mesh, mat });
   }
 }
 // ════════════════════════════════════════════════
@@ -1073,7 +1071,6 @@ function resetRace() {
 	
 	  boostPads.forEach(p => {
     scene.remove(p.mesh);
-    scene.remove(p.pl);
   });
 
   createBoostPads();
@@ -1112,6 +1109,14 @@ const camTgt   = new THREE.Vector3();
 let prevT=0;
 const boostFill = document.getElementById('boost-fill');
 const boostIcon = document.getElementById('boost-icon');
+const elSpeedNum = document.getElementById('speednum');
+const elGearNum  = document.getElementById('gear-num');
+const elLapTime  = document.getElementById('laptime');
+const _fwdVec    = new THREE.Vector3();
+const _targetVel = new THREE.Vector3();
+const _fwdCam    = new THREE.Vector3();
+const _idealCam  = new THREE.Vector3();
+const _tgtCam    = new THREE.Vector3();
 
 function animate(t) {
   requestAnimationFrame(animate);
@@ -1132,12 +1137,12 @@ function animate(t) {
     else             carSpd *= FRIC;
 
     // Drifting physics (separates heading from actual velocity vector)
-    const fwd = new THREE.Vector3(Math.sin(carAngle), 0, Math.cos(carAngle));
-    const targetVel = fwd.clone().multiplyScalar(-carSpd);
+    _fwdVec.set(Math.sin(carAngle), 0, Math.cos(carAngle));
+    _targetVel.copy(_fwdVec).multiplyScalar(-carSpd);
     
     // Grip lowers at high speeds, introducing slide/drift
     const grip = Math.max(0.04, 0.18 - (Math.abs(carSpd) / MAX_SPD) * 0.12);
-    carVel.lerp(targetVel, grip);
+    carVel.lerp(_targetVel, grip);
 
     carPos.add(carVel);
     carPos.y = 0;
@@ -1163,13 +1168,13 @@ function animate(t) {
 
     // HUD
     const n = Math.abs(actualSpeed)/MAX_SPD;
-    document.getElementById('speednum').textContent = String(Math.abs(Math.round(actualSpeed*330)));
-    document.getElementById('gear-num').textContent = getGear(n);
+    elSpeedNum.textContent = String(Math.abs(Math.round(actualSpeed*330)));
+    elGearNum.textContent = getGear(n);
     const bPct = (boostT/BOOST_DUR)*100;
     boostFill.style.width = bPct+'%';
-    if (boosting) { boostFill.classList.add('active'); boostIcon.textContent='⚡'; }
-    else          { boostFill.classList.remove('active'); boostIcon.textContent='⚡'; }
-    document.getElementById('laptime').textContent = timeFmt(performance.now()-lapStart);
+    if (boosting) { boostFill.classList.add('active'); }
+    else          { boostFill.classList.remove('active'); }
+    elLapTime.textContent = timeFmt(performance.now()-lapStart);
   } else {
     if (eng && audioCtx) {
       eng.master.gain.setTargetAtTime(0, audioCtx.currentTime, 0.15);
@@ -1187,15 +1192,15 @@ function animate(t) {
 
   // Boost pad pulse
   const pulse = .22 + .12*Math.sin(t*.005);
-  for (const p of boostPads) { p.mat.opacity = pulse; p.pl.intensity = .8 + pulse*3; }
+  for (const p of boostPads) { p.mat.opacity = pulse; }
 
   // Chase camera
-  const fwdCam = new THREE.Vector3(Math.sin(carAngle),0,Math.cos(carAngle));
-  const idealCam = carPos.clone().addScaledVector(fwdCam,14).add(new THREE.Vector3(0,9,0));
-  camPos2.lerp(idealCam,.07);
+  _fwdCam.set(Math.sin(carAngle), 0, Math.cos(carAngle));
+  _idealCam.set(carPos.x + _fwdCam.x * 14, carPos.y + 9, carPos.z + _fwdCam.z * 14);
+  camPos2.lerp(_idealCam, .07);
   camera.position.copy(camPos2);
-  const tgt = carPos.clone().add(new THREE.Vector3(0,1.2,0)).addScaledVector(fwdCam,-5);
-  camTgt.lerp(tgt,.1);
+  _tgtCam.set(carPos.x - _fwdCam.x * 5, carPos.y + 1.2, carPos.z - _fwdCam.z * 5);
+  camTgt.lerp(_tgtCam, .1);
   camera.lookAt(camTgt);
 
   renderer.render(scene, camera);
