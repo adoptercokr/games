@@ -922,7 +922,7 @@
       ctx.beginPath();
       ctx.strokeStyle = '#ff4a76';
       ctx.lineWidth = 1.8;
-      ctx.shadowBlur = 4;
+      ctx.shadowBlur = 0;
       ctx.shadowColor = '#ff4a76';
       
       let slackY = ownerState === 'walk' ? 12 : 26;
@@ -1213,7 +1213,7 @@
         ctx.globalAlpha = p.alpha;
         ctx.fillStyle = p.color;
         ctx.font = `bold ${p.size}px "Press Start 2P", Jua, sans-serif`;
-        ctx.shadowBlur = 4;
+        ctx.shadowBlur = 0;
         ctx.shadowColor = p.color;
         ctx.fillText(p.text, p.x, p.y);
         ctx.restore();

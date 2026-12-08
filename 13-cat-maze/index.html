@@ -199,7 +199,7 @@
 
     const canvas = document.getElementById('gameCanvas');
     const ctx = canvas.getContext('2d');
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     let stage = 1;
     const maxStages = 5;
@@ -354,7 +354,7 @@
             
             // Drop shadow
             ctx.shadowColor = 'rgba(0,0,0,0.3)';
-            ctx.shadowBlur = 8;
+            ctx.shadowBlur = 0;
             ctx.shadowOffsetY = 4;
             
             ctx.rotate(this.currentAngle); // facing movement direction
@@ -481,7 +481,7 @@
             }
             
             ctx.shadowColor = 'rgba(0,0,0,0.3)';
-            ctx.shadowBlur = 6;
+            ctx.shadowBlur = 0;
             ctx.shadowOffsetY = 3;
             
             // Mouse Body
@@ -562,7 +562,7 @@
 
             // Drop shadow
             ctx.shadowColor = 'rgba(0,0,0,0.5)';
-            ctx.shadowBlur = 10;
+            ctx.shadowBlur = 0;
             ctx.shadowOffsetY = 5;
 
             // Base Chassis (Dark grey)
@@ -620,7 +620,7 @@
             if (Math.floor(this.time * 8) % 2 === 0) {
                 ctx.fillStyle = '#ff7675';
                 ctx.shadowColor = '#ff7675';
-                ctx.shadowBlur = 6;
+                ctx.shadowBlur = 0;
                 ctx.beginPath();
                 ctx.arc(cellSize*0.15, -cellSize*0.15, 3, 0, Math.PI*2);
                 ctx.fill();
@@ -658,7 +658,7 @@
 
             // Shadow
             ctx.shadowColor = 'rgba(0,0,0,0.4)';
-            ctx.shadowBlur = 8;
+            ctx.shadowBlur = 0;
             ctx.shadowOffsetY = 4;
 
             // Cat House Base (Wooden A-Frame)
@@ -684,7 +684,7 @@
             if (this.open) {
                 // Glow inside
                 ctx.shadowColor = '#fbc531';
-                ctx.shadowBlur = 12;
+                ctx.shadowBlur = 0;
                 ctx.strokeStyle = '#fbc531';
                 ctx.lineWidth = 2;
                 ctx.stroke(); // Rim light

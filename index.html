@@ -112,9 +112,8 @@
       background: #94a3b8;
     }
 
-    /* Modal transition */
-    .game-overlay-active {
-      display: flex !important;
+    html, body {
+      touch-action: manipulation;
     }
 
     /* Active category chip */
@@ -132,7 +131,7 @@
   <!-- ==========================================
        HEADER (Clean, White, Sticky Glassmorphism)
        ========================================== -->
-  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/90 transition-all">
+  <header id="portalHeader" class="sticky top-0 z-30 bg-white border-b border-slate-200/90">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
       
       <!-- Logo -->
@@ -177,7 +176,7 @@
   <!-- ==========================================
        MAIN CONTENT CONTAINER
        ========================================== -->
-  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+  <main id="portalMain" class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
 
     <!-- Mobile Search (Visible on small screens) -->
     <div class="block md:hidden">
@@ -195,7 +194,7 @@
         <div class="space-y-3 max-w-xl">
           <div class="flex items-center gap-2">
             <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-brand-50 text-brand-700 border border-brand-100 text-xs font-bold" id="langPromoBadge">
-              <span class="w-1.5 h-1.5 rounded-full bg-brand-600 animate-pulse"></span>
+              <span class="w-1.5 h-1.5 rounded-full bg-brand-600"></span>
               오늘의 추천 게임
             </span>
             <span class="text-xs text-slate-400 font-medium">100% 무설치 웹게임</span>
@@ -265,7 +264,7 @@
   <!-- ==========================================
        FOOTER (Clean, Light, Simple)
        ========================================== -->
-  <footer class="mt-auto border-t border-slate-200 bg-white py-8">
+  <footer id="portalFooter" class="mt-auto border-t border-slate-200 bg-white py-8">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
       <div class="flex items-center gap-2">
         <span class="font-bold text-slate-800 text-sm">어답터 게임즈</span>
@@ -281,7 +280,7 @@
   <!-- ==========================================
        FULLSCREEN GAME PLAY MODAL / OVERLAY
        ========================================== -->
-  <div id="gamePlayOverlay" class="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm hidden flex-col transition-all">
+  <div id="gamePlayOverlay" class="fixed inset-0 z-50 bg-slate-950 hidden flex-col">
     
     <!-- Top Player Header -->
     <div class="bg-white border-b border-slate-200 px-4 py-2.5 flex items-center justify-between gap-3 shrink-0 shadow-xs">
@@ -618,7 +617,7 @@
 
       const thumb = getThumbSrc(randomId);
       document.getElementById('promoPreviewBox').innerHTML = `
-        <img src="${thumb}" alt="${g[currentLang].title}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300" onerror="handleThumbError(this, '${randomId}')">
+        <img src="${thumb}" alt="${g[currentLang].title}" class="w-full h-full object-cover" decoding="async" onerror="handleThumbError(this, '${randomId}')">
       `;
     }
 
@@ -663,14 +662,14 @@
         const thumbUrl = getThumbSrc(id);
 
         html += `
-          <div class="group bg-white border border-slate-200/90 hover:border-slate-300 rounded-2xl overflow-hidden shadow-xs hover:shadow-md transition-all duration-200 flex flex-col cursor-pointer transform hover:-translate-y-1" onclick="launchGameDirect('${id}')">
+          <div class="group bg-white border border-slate-200/90 hover:border-slate-300 rounded-2xl overflow-hidden shadow-xs hover:shadow-md transition-shadow duration-150 flex flex-col cursor-pointer" onclick="launchGameDirect('${id}')">
             
             <!-- Thumbnail Image -->
             <div class="relative aspect-[16/11] overflow-hidden bg-slate-100">
-              <img src="${thumbUrl}" class="w-full h-full object-cover group-hover:scale-103 transition duration-300" onerror="handleThumbError(this, '${id}')" alt="${title}" loading="lazy">
+              <img src="${thumbUrl}" class="w-full h-full object-cover" onerror="handleThumbError(this, '${id}')" alt="${title}" loading="lazy" decoding="async">
               ${badgeHtml}
               <div class="absolute inset-0 bg-slate-900/0 group-hover:bg-slate-900/10 transition-colors flex items-center justify-center">
-                <span class="opacity-0 group-hover:opacity-100 transition-opacity transform translate-y-1 group-hover:translate-y-0 px-3 py-1.5 rounded-lg bg-white/95 text-slate-900 font-bold text-xs shadow-md flex items-center gap-1.5">
+                <span class="opacity-0 group-hover:opacity-100 transition-opacity px-3 py-1.5 rounded-lg bg-white/95 text-slate-900 font-bold text-xs shadow-md flex items-center gap-1.5">
                   <svg class="w-3.5 h-3.5 text-brand-600 fill-current" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
                   플레이
                 </span>
@@ -726,15 +725,22 @@
       // Set Overlay Title
       document.getElementById('headerGameTitle').textContent = game[currentLang].title;
 
+      // Save scroll and pause background portal (stops all 15 background GIFs from decoding during gameplay)
+      window._portalScrollY = window.scrollY || 0;
+      document.getElementById('portalHeader')?.classList.add('hidden');
+      document.getElementById('portalMain')?.classList.add('hidden');
+      document.getElementById('portalFooter')?.classList.add('hidden');
+
       // Show overlay
       const overlay = document.getElementById('gamePlayOverlay');
       overlay.classList.remove('hidden');
       overlay.classList.add('flex');
       document.body.style.overflow = 'hidden';
 
-      // Load Iframe immediately
+      // Load Iframe immediately and focus for instant keyboard play
       const iframe = document.getElementById('gameIframe');
       iframe.src = game.path;
+      setTimeout(() => { try { iframe.focus(); } catch(e) {} }, 100);
 
       // Save ID for sharing
       overlay.dataset.currentGameId = gameId;
@@ -748,6 +754,14 @@
 
       const iframe = document.getElementById('gameIframe');
       iframe.src = '';
+
+      document.getElementById('portalHeader')?.classList.remove('hidden');
+      document.getElementById('portalMain')?.classList.remove('hidden');
+      document.getElementById('portalFooter')?.classList.remove('hidden');
+
+      if (typeof window._portalScrollY === 'number') {
+        window.scrollTo(0, window._portalScrollY);
+      }
 
       renderGames();
     }
@@ -815,7 +829,7 @@
       const d = TRANSLATIONS[lang];
       document.getElementById('langLogo').textContent = d.logo;
       document.getElementById('langHeaderBadge').textContent = d.headerBadge;
-      document.getElementById('langPromoBadge').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-brand-600 animate-pulse"></span>${d.promoBadge}`;
+      document.getElementById('langPromoBadge').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-brand-600"></span>${d.promoBadge}`;
       document.getElementById('langPromoPlay').querySelector('span').textContent = d.promoPlay;
       document.getElementById('langBackToPortal').textContent = d.backToPortal;
 

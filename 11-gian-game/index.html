@@ -496,7 +496,7 @@
     let ratingTexts = [];
 
     function resizeCanvas() {
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const rect = wrapper.getBoundingClientRect();
       canvas.width = rect.width * dpr;
       canvas.height = rect.height * dpr;
@@ -1044,7 +1044,7 @@
         ctx.font = 'bold 24px var(--font-game)';
         ctx.textAlign = 'center';
         ctx.shadowColor = 'rgba(0,0,0,0.15)';
-        ctx.shadowBlur = 4;
+        ctx.shadowBlur = 0;
         ctx.fillText(t.text, t.x, t.y);
         ctx.restore();
       });

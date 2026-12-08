@@ -141,9 +141,7 @@ const player = {
     draw() {
         if (isInvincible) {
             ctx.save();
-            ctx.globalAlpha = (Math.floor(frames / 5) % 2 === 0) ? 0.6 : 1.0; 
-            ctx.shadowBlur = 15;
-            ctx.shadowColor = "#3498db";
+            ctx.globalAlpha = (Math.floor(frames / 5) % 2 === 0) ? 0.65 : 1.0;
         }
 
         if (imagesLoaded === totalImages) {
@@ -216,34 +214,22 @@ class Obstacle {
     }
     
     draw() {
-        ctx.save();
-        
-        // 1. 깜빡임 / 맥박치는 위험 네온 글로우 효과
-        const pulse = Math.abs(Math.sin(frames * 0.15 + this.bobOffset));
-        ctx.shadowColor = "#ff3838"; // 경고의 의미를 담은 강력한 레드 네온
-        ctx.shadowBlur = 5 + pulse * 18; // 5 ~ 23px 사이로 맥박치듯 반짝임
-        
-        // 2. 부드러운 유기적 움직임 연출
+        // 1. 부드러운 유기적 움직임 연출 (shadowBlur 제거로 60fps+ 최적화)
         let offsetY = 0;
         if (this.type === 'obsBat') {
-            // 박쥐는 위아래로 펄럭이며 비행하는 움직임
             offsetY = Math.sin(frames * 0.12 + this.bobOffset) * 12;
         } else if (this.type === 'obsGoblin') {
-            // 고블린은 통통 뛰어오는 리드미컬한 움직임
             offsetY = Math.abs(Math.sin(frames * 0.15 + this.bobOffset)) * -8;
         } else if (this.type === 'obsSpike') {
-            // 바닥 가시는 금방이라도 튀어오를 듯 미세하게 진동
             offsetY = Math.sin(frames * 0.35 + this.bobOffset) * 2.5;
         }
-        
+
         if (imagesLoaded === totalImages) {
             ctx.drawImage(images[this.type], this.x, this.y + offsetY, this.width, this.height);
         } else {
             ctx.fillStyle = '#2d3436';
             ctx.fillRect(this.x, this.y + offsetY, this.width, this.height);
         }
-        
-        ctx.restore();
     }
     
     update() {
@@ -264,20 +250,17 @@ class Item {
     }
     
     draw() {
-        ctx.save();
-        
-        // 1. 공중에 떠 있는 신비로운 연출 (부드러운 위아래 둥둥 뜨기)
+        // 1. 공중에 떠 있는 신비로운 연출 (부드러운 위아래 둥둥 뜨기, shadowBlur 대신 가벼운 아우라 원 사용)
         const offsetY = Math.sin(frames * 0.08 + this.bobOffset) * 8;
-        
-        // 2. 신비롭게 반짝이는 이펙트 (네온 펄싱 효과)
         const pulse = Math.abs(Math.sin(frames * 0.1 + this.bobOffset));
-        if (this.type === 'itemShield') {
-            ctx.shadowColor = '#00ecff'; // 시원한 사이언/블루 보호막 글로우
-            ctx.shadowBlur = 8 + pulse * 14;
-        } else {
-            ctx.shadowColor = '#ffd32a'; // 따뜻한 황금빛 골드 글로우
-            ctx.shadowBlur = 8 + pulse * 14;
-        }
+
+        ctx.save();
+        ctx.globalAlpha = 0.22 + pulse * 0.18;
+        ctx.fillStyle = this.type === 'itemShield' ? '#00ecff' : '#ffd32a';
+        ctx.beginPath();
+        ctx.arc(this.x, this.y + offsetY, this.radius * (1.25 + pulse * 0.2), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
         
         if (imagesLoaded === totalImages) {
             const img = this.type === 'itemShield' ? images.itemShield : images.itemCoin;
@@ -288,8 +271,6 @@ class Item {
             ctx.arc(this.x, this.y + offsetY, this.radius, 0, Math.PI*2);
             ctx.fill();
         }
-        
-        ctx.restore();
     }
     
     update() {

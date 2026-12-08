@@ -645,7 +645,7 @@
                 ctx.stroke();
             }
 
-            ctx.shadowBlur = 15; ctx.shadowColor = rapidActive ? '#ff0000' : '#00ff00';
+            ctx.fillStyle = rapidActive ? '#ff0000' : '#00ff00';
             ctx.font = `${player.radius * 2.5}px serif`;
             ctx.fillText(player.emoji, 0, 0);
             ctx.shadowBlur = 0;

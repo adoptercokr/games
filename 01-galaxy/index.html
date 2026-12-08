@@ -508,8 +508,7 @@ function draw() {
     // Player bullets (Sleek sci-fi plasma missiles with neon glow & fire trails)
     bullets.forEach(b => {
         ctx.save();
-        ctx.shadowBlur = 15;
-        ctx.shadowColor = '#00ffff';
+        // Faux glow via bright missile body (shadowBlur removed for 60fps mobile performance)
         
         // Translate to bullet position for easier coordinate rotation
         ctx.translate(b.x, b.y);
@@ -551,8 +550,7 @@ function draw() {
     // Boss bullets (Spinning energy spikes with glowing hot-white plasma cores)
     bossBullets.forEach(bb => {
         ctx.save();
-        ctx.shadowBlur = 20;
-        ctx.shadowColor = '#ff3300';
+        // Outer corona handles glow without expensive shadowBlur
         
         // Plasma core
         ctx.fillStyle = '#fff';
