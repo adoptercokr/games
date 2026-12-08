@@ -1131,43 +1131,50 @@ const _fwdCam    = new THREE.Vector3();
 const _idealCam  = new THREE.Vector3();
 const _tgtCam    = new THREE.Vector3();
 
+const _dirVec    = new THREE.Vector3();
+let _lastAudioT = 0;
+let _lastTimerT = 0;
+
 function animate(t) {
   requestAnimationFrame(animate);
-  const dt = Math.min((t-prevT)/1000, .05);
+  const dt = prevT ? Math.min((t-prevT)/1000, .05) : (1/60);
   prevT = t;
+  const step = dt * 60;
 
   const boosting = boostT > 0;
 
   if (started && !finished) {
     const ems = boosting ? BOOST_SPD : MAX_SPD;
-    // Speed-sensitive steering
+    // Speed-sensitive steering (framerate-independent)
     const sf = .2 + .8 * Math.min(Math.abs(carSpd)/MAX_SPD, 1);
-    if (K.left)  carAngle += TURN_BASE * sf;
-    if (K.right) carAngle -= TURN_BASE * sf;
+    if (K.left)  carAngle += TURN_BASE * sf * step;
+    if (K.right) carAngle -= TURN_BASE * sf * step;
 
-    if (K.up)        carSpd = Math.min(carSpd + ACCEL, ems);
-    else if (K.down) carSpd *= BRAKE_F;
-    else             carSpd *= FRIC;
+    if (K.up)        carSpd = Math.min(carSpd + ACCEL * step, ems);
+    else if (K.down) carSpd *= Math.pow(BRAKE_F, step);
+    else             carSpd *= Math.pow(FRIC, step);
 
-    // Drifting physics (separates heading from actual velocity vector)
+    // Drifting physics (framerate-independent)
     _fwdVec.set(Math.sin(carAngle), 0, Math.cos(carAngle));
     _targetVel.copy(_fwdVec).multiplyScalar(-carSpd);
     
     // Grip lowers at high speeds, introducing slide/drift
     const grip = Math.max(0.04, 0.18 - (Math.abs(carSpd) / MAX_SPD) * 0.12);
-    carVel.lerp(_targetVel, grip);
+    const gripAlpha = 1 - Math.pow(1 - grip, step);
+    carVel.lerp(_targetVel, gripAlpha);
 
-    carPos.add(carVel);
+    carPos.addScaledVector(carVel, step);
     carPos.y = 0;
 
     // Track bounds
     const {dist:td, pt:cp} = nearestOnTrack(carPos);
     if (td > TRACK_W/2) {
-      carSpd *= OFF_FRIC;
-      carVel.multiplyScalar(OFF_FRIC);
+      const offPow = Math.pow(OFF_FRIC, step);
+      carSpd *= offPow;
+      carVel.multiplyScalar(offPow);
       if (cp) {
-        const dir = new THREE.Vector3(cp.x-carPos.x, 0, cp.z-carPos.z).normalize();
-        carPos.addScaledVector(dir, .4*(td-TRACK_W/2));
+        _dirVec.set(cp.x - carPos.x, 0, cp.z - carPos.z).normalize();
+        carPos.addScaledVector(_dirVec, .4*(td-TRACK_W/2)*Math.min(step, 1.5));
       }
     }
 
@@ -1175,9 +1182,12 @@ function animate(t) {
     checkBoost(); checkLap();
     
     const actualSpeed = carVel.length();
-    if (eng) eng.update(actualSpeed, MAX_SPD, boosting, K.up);
+    if (eng && (t - _lastAudioT > 45)) {
+      _lastAudioT = t;
+      eng.update(actualSpeed, MAX_SPD, boosting, K.up);
+    }
 
-    wRot -= actualSpeed * 2.6;
+    wRot -= actualSpeed * 2.6 * step;
 
     // HUD (only update DOM when values change)
     const n = Math.abs(actualSpeed)/MAX_SPD;
@@ -1191,9 +1201,13 @@ function animate(t) {
       boostFill.style.width = bPct+'%';
       boostFill.classList.toggle('active', boosting);
     }
-    elLapTime.textContent = timeFmt(performance.now()-lapStart);
+    if (t - _lastTimerT > 32) {
+      _lastTimerT = t;
+      elLapTime.textContent = timeFmt(performance.now()-lapStart);
+    }
   } else {
-    if (eng && audioCtx) {
+    if (eng && audioCtx && (t - _lastAudioT > 100)) {
+      _lastAudioT = t;
       eng.master.gain.setTargetAtTime(0, audioCtx.currentTime, 0.15);
     }
   }
@@ -1206,13 +1220,15 @@ function animate(t) {
   const pulse = .22 + .12*Math.sin(t*.005);
   for (const p of boostPads) { p.mat.opacity = pulse; }
 
-  // Chase camera
+  // Chase camera (framerate-independent smooth damping)
+  const camAlpha = 1 - Math.pow(1 - 0.08, step);
+  const tgtAlpha = 1 - Math.pow(1 - 0.12, step);
   _fwdCam.set(Math.sin(carAngle), 0, Math.cos(carAngle));
   _idealCam.set(carPos.x + _fwdCam.x * 14, carPos.y + 9, carPos.z + _fwdCam.z * 14);
-  camPos2.lerp(_idealCam, .07);
+  camPos2.lerp(_idealCam, camAlpha);
   camera.position.copy(camPos2);
   _tgtCam.set(carPos.x - _fwdCam.x * 5, carPos.y + 1.2, carPos.z - _fwdCam.z * 5);
-  camTgt.lerp(_tgtCam, .1);
+  camTgt.lerp(_tgtCam, tgtAlpha);
   camera.lookAt(camTgt);
 
   renderer.render(scene, camera);
