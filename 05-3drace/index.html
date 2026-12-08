@@ -48,7 +48,7 @@ canvas{display:block;width:100vw;height:100vh;}
 @keyframes boostPulse{0%{opacity:.8;box-shadow:0 0 8px #ffee00}100%{opacity:1;box-shadow:0 0 20px #ffee00,0 0 40px #ff880066}}
 
 /* Restart button */
-#restart-btn{position:absolute;bottom:calc(24% - 40px);left:50%;transform:translateX(-50%);pointer-events:all;display:none;background:rgba(0,0,0,0.6);border:1px solid rgba(0,255,255,0.5);color:#00ffff;font-family:'Outfit',sans-serif;font-size:11px;letter-spacing:2px;padding:8px 18px;border-radius:20px;cursor:pointer;backdrop-filter:blur(6px);transition:all .2s;}
+#restart-btn{position:absolute;bottom:calc(24% - 40px);left:50%;transform:translateX(-50%);pointer-events:all;display:none;background:rgba(0,0,0,0.75);border:1px solid rgba(0,255,255,0.5);color:#00ffff;font-family:'Outfit',sans-serif;font-size:11px;letter-spacing:2px;padding:8px 18px;border-radius:20px;cursor:pointer;}
 #restart-btn:hover{background:rgba(0,255,255,0.15);box-shadow:0 0 15px #00ffff44;}
 #restart-btn:active{transform:translateX(-50%) scale(.95);}
 
@@ -161,7 +161,7 @@ const BRAKE_F    = 0.90;
 const TURN_BASE  = 0.038;
 const BOOST_DUR  = 3.5;
 const OFF_FRIC   = 0.84;
-const SEG        = 500;
+const SEG        = 240;
 
 // ════════════════════════════════════════════════
 //  LONG VARIED CIRCUIT  (29 waypoints)
@@ -203,15 +203,16 @@ const trackCurve = new THREE.CatmullRomCurve3([
   new THREE.Vector3(  -5, 0, -94),
 ], true, 'catmullrom', 0.5);
 
-const trackSamples = trackCurve.getPoints(400);
+const trackSamples = trackCurve.getPoints(240);
 
 function nearestOnTrack(p) {
-  let best = Infinity, bp = null;
-  for (const s of trackSamples) {
-    const d = p.distanceTo(s);
-    if (d < best) { best = d; bp = s; }
+  let bestSq = Infinity, bp = null;
+  for (let i = 0; i < trackSamples.length; i++) {
+    const s = trackSamples[i];
+    const dSq = p.distanceToSquared(s);
+    if (dSq < bestSq) { bestSq = dSq; bp = s; }
   }
-  return { dist: best, pt: bp };
+  return { dist: Math.sqrt(bestSq), pt: bp };
 }
 
 // ════════════════════════════════════════════════
@@ -220,12 +221,12 @@ function nearestOnTrack(p) {
 const canvas = document.getElementById('c');
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: (window.devicePixelRatio || 1) <= 1.5, powerPreference: 'high-performance' });
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 } catch(e) {
   document.getElementById('msg').innerHTML = '<h1 style="color:#ff4444">WebGL 오류</h1><div class="sub">WebGL을 지원하는 브라우저에서 열어주세요<br>Chrome / Safari / Firefox</div>';
   throw e;
 }
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
 renderer.setSize(window.innerWidth, window.innerHeight);
 
 const scene  = new THREE.Scene();
@@ -341,16 +342,16 @@ mtAngles.forEach((angle, i) => {
 });
 
 // ════════════════════════════════════════════════
-//  TREES  (pine silhouettes)
+//  TREES  (pine silhouettes via InstancedMesh -> 4 draw calls total)
 // ════════════════════════════════════════════════
 {
   const trunkMat = new THREE.MeshLambertMaterial({ color: 0x3b2009 });
   const leafMat  = new THREE.MeshLambertMaterial({ color: 0x0d2a0d });
   const leafMat2 = new THREE.MeshLambertMaterial({ color: 0x163a16 });
   const treePositions = [];
-  const MIN_TREE_DIST = 18; // 트랙 중심선에서 최소 이 거리 이상 떨어진 곳에만 나무 배치
+  const MIN_TREE_DIST = 18;
   let attempts = 0;
-  while (treePositions.length < 120 && attempts < 2000) {
+  while (treePositions.length < 100 && attempts < 1500) {
     attempts++;
     const angle = Math.random() * Math.PI * 2;
     const r = 60 + Math.random() * 110;
@@ -362,21 +363,36 @@ mtAngles.forEach((angle, i) => {
       treePositions.push([x, z]);
     }
   }
-  treePositions.forEach(([x, z]) => {
+  const tCount = treePositions.length;
+  const trunkInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(.25, .35, .35, 5), trunkMat, tCount);
+  const coneInst0 = new THREE.InstancedMesh(new THREE.ConeGeometry(2.0, .45, 5), leafMat, tCount);
+  const coneInst1 = new THREE.InstancedMesh(new THREE.ConeGeometry(1.5, .45, 5), leafMat2, tCount);
+  const coneInst2 = new THREE.InstancedMesh(new THREE.ConeGeometry(1.0, .45, 5), leafMat, tCount);
+  const dummy = new THREE.Object3D();
+
+  treePositions.forEach(([x, z], idx) => {
     const h = 4 + Math.random() * 7;
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.25, .35, h*.35, 5), trunkMat);
-    trunk.position.set(x, h*.17, z);
-    scene.add(trunk);
-    // Three cone layers for pine look
-    [0, 1, 2].forEach(l => {
-      const cone = new THREE.Mesh(
-        new THREE.ConeGeometry((2-l*.5), h*.45, 6),
-        l % 2 === 0 ? leafMat : leafMat2
-      );
-      cone.position.set(x, h*.3 + l * h*.22, z);
-      scene.add(cone);
-    });
+    dummy.scale.set(1, h, 1);
+    dummy.position.set(x, h * .17, z);
+    dummy.updateMatrix();
+    trunkInst.setMatrixAt(idx, dummy.matrix);
+
+    dummy.position.set(x, h * .30, z);
+    dummy.updateMatrix();
+    coneInst0.setMatrixAt(idx, dummy.matrix);
+
+    dummy.position.set(x, h * .52, z);
+    dummy.updateMatrix();
+    coneInst1.setMatrixAt(idx, dummy.matrix);
+
+    dummy.position.set(x, h * .74, z);
+    dummy.updateMatrix();
+    coneInst2.setMatrixAt(idx, dummy.matrix);
   });
+  scene.add(trunkInst);
+  scene.add(coneInst0);
+  scene.add(coneInst1);
+  scene.add(coneInst2);
 }
 
 // ════════════════════════════════════════════════
@@ -633,9 +649,7 @@ function buildCar() {
     // DRL
     add(grp, new THREE.BoxGeometry(.24,.03,.04), white, [sx*.58,.31,-2.13]);
   }
-  // Headlight point light
-  const fLight = new THREE.PointLight(0xffe8d0, 3, 15);
-  fLight.position.set(0,.4,-2.35); grp.add(fLight);
+  // Headlight mesh handles visual glow without PointLight shader overhead
 
   // A-pillars
   for (const sx of [-1,1]) {
@@ -676,8 +690,7 @@ function buildCar() {
     // Orange indicator
     add(grp, new THREE.BoxGeometry(.1,.04,.05), orange, [sx*.82,.48,2.12]);
   }
-  const rLight = new THREE.PointLight(0xff2200, 2, 8);
-  rLight.position.set(0,.46,2.22); grp.add(rLight);
+  // Taillight bar handles rear glow without PointLight shader overhead
 
   // Twin exhausts
   for (const sx of [-1,1]) {
@@ -714,10 +727,10 @@ function buildCar() {
     wheels.push({ tyre, rimMesh, hub, disc });
   }
 
-  return { grp, fLight, rLight, wheels };
+  return { grp, wheels };
 }
 
-const { grp: carGrp, fLight: carFL, rLight: carRL, wheels } = buildCar();
+const { grp: carGrp, wheels } = buildCar();
 scene.add(carGrp);
 
 // ════════════════════════════════════════════════
@@ -1166,14 +1179,18 @@ function animate(t) {
 
     wRot -= actualSpeed * 2.6;
 
-    // HUD
+    // HUD (only update DOM when values change)
     const n = Math.abs(actualSpeed)/MAX_SPD;
-    elSpeedNum.textContent = String(Math.abs(Math.round(actualSpeed*330)));
-    elGearNum.textContent = getGear(n);
-    const bPct = (boostT/BOOST_DUR)*100;
-    boostFill.style.width = bPct+'%';
-    if (boosting) { boostFill.classList.add('active'); }
-    else          { boostFill.classList.remove('active'); }
+    const spdStr = String(Math.abs(Math.round(actualSpeed*330)));
+    if (elSpeedNum.textContent !== spdStr) elSpeedNum.textContent = spdStr;
+    const gearStr = getGear(n);
+    if (elGearNum.textContent !== gearStr) elGearNum.textContent = gearStr;
+    const bPct = Math.round((boostT/BOOST_DUR)*100);
+    if (window._lastBPct !== bPct) {
+      window._lastBPct = bPct;
+      boostFill.style.width = bPct+'%';
+      boostFill.classList.toggle('active', boosting);
+    }
     elLapTime.textContent = timeFmt(performance.now()-lapStart);
   } else {
     if (eng && audioCtx) {
@@ -1184,11 +1201,6 @@ function animate(t) {
   // Car mesh
   carGrp.position.copy(carPos);
   carGrp.rotation.y = carAngle;
-
-  // Lights
-  carFL.intensity = boosting ? 6 : 3;
-  carRL.intensity = boosting ? 5 : 2;
-  carRL.color.set(boosting ? 0xff4400 : 0xff1100);
 
   // Boost pad pulse
   const pulse = .22 + .12*Math.sin(t*.005);
